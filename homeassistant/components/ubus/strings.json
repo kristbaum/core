@@ -67,6 +67,14 @@
     }
   },
   "issues": {
+    "arp_scan_acl_denied": {
+      "description": "`arp-scan` worked on the router at {host} before, but the account is no longer allowed to use it.\n\nUntil it works again, many idle devices are reported as away while they are home.\n\nRepeat the router setup from the documentation to restore the permission. This issue disappears once Home Assistant can use it.",
+      "title": "arp-scan is not allowed on the OpenWrt router"
+    },
+    "arp_scan_not_installed": {
+      "description": "`arp-scan` worked on the router at {host} before, but it is no longer installed. A firmware upgrade can remove it.\n\nUntil it works again, many idle devices are reported as away while they are home.\n\nInstall the `arp-scan` package on the router. This issue disappears once Home Assistant can use it.",
+      "title": "arp-scan is missing on the OpenWrt router"
+    },
     "yaml_import_cannot_connect": {
       "description": "The YAML configuration for OpenWrt (ubus) at `{host}` could not be imported because the connection failed.\n\nPlease check that `{host}` is reachable, update your `configuration.yaml` if needed, and restart Home Assistant.",
       "title": "YAML import failed: cannot connect"

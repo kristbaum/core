@@ -26,12 +26,14 @@ from homeassistant.const import (
     CONF_VERIFY_SSL,
 )
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util.hass_dict import HassKey
 
 from .const import (
+    CONF_ARP_SCAN_SEEN,
     CONF_SCOPE,
     DEFAULT_SSL,
     DEFAULT_VERIFY_SSL,
@@ -51,6 +53,11 @@ SCOPE_SOURCES = {
 REQUIRED_SOURCE = {
     Scope.WIFI: PresenceSource.WIFI,
     Scope.LAN: PresenceSource.NEIGHBOR,
+}
+
+ARP_SCAN_ISSUES = {
+    CapabilityReason.ACL_DENIED: "arp_scan_acl_denied",
+    CapabilityReason.NOT_INSTALLED: "arp_scan_not_installed",
 }
 
 type UbusConfigEntry = ConfigEntry[UbusDataUpdateCoordinator]
@@ -115,6 +122,11 @@ def get_scope_error(capabilities: Capabilities, scope: Scope) -> str | None:
     return f"{scope}_error"
 
 
+def get_arp_scan_issue_id(entry: UbusConfigEntry) -> str:
+    """Return the ID of the entry's repair issue about arp-scan."""
+    return f"arp_scan_{entry.entry_id}"
+
+
 def async_create_client(hass: HomeAssistant, data: Mapping[str, Any]) -> UbusClient:
     """Create a ubus client for the configured router.
 
@@ -173,6 +185,8 @@ class UbusDataUpdateCoordinator(DataUpdateCoordinator[dict[str, str | None]]):
                 translation_key=error,
                 translation_placeholders={"host": self.host},
             )
+        if self.scope is Scope.LAN:
+            self._async_check_arp_scan(presence.status)
         # A lease can expire while its client stays connected.
         self._names.update(
             (mac, client.hostname)
@@ -180,3 +194,31 @@ class UbusDataUpdateCoordinator(DataUpdateCoordinator[dict[str, str | None]]):
             if client.hostname
         )
         return {mac: self._names.get(mac) for mac in sorted(presence.clients)}
+
+    @callback
+    def _async_check_arp_scan(self, capabilities: Capabilities) -> None:
+        """Raise a repair issue if arp-scan stopped working, e.g. after an upgrade.
+
+        Users who set up the entry without arp-scan have already been warned.
+        """
+        entry = self.config_entry
+        status = capabilities.sources[PresenceSource.ARP]
+        if status.usable:
+            ir.async_delete_issue(self.hass, DOMAIN, get_arp_scan_issue_id(entry))
+            if CONF_ARP_SCAN_SEEN not in entry.data:
+                self.hass.config_entries.async_update_entry(
+                    entry, data={**entry.data, CONF_ARP_SCAN_SEEN: True}
+                )
+        elif CONF_ARP_SCAN_SEEN in entry.data and (
+            translation_key := ARP_SCAN_ISSUES.get(status.reason)
+        ):
+            ir.async_create_issue(
+                self.hass,
+                DOMAIN,
+                get_arp_scan_issue_id(entry),
+                is_fixable=False,
+                learn_more_url="https://www.home-assistant.io/integrations/ubus",
+                severity=ir.IssueSeverity.WARNING,
+                translation_key=translation_key,
+                translation_placeholders={"host": self.host},
+            )

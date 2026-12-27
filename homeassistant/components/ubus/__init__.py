@@ -10,13 +10,19 @@ from homeassistant.helpers import (
     config_validation as cv,
     device_registry as dr,
     entity_registry as er,
+    issue_registry as ir,
 )
 from homeassistant.helpers.device_registry import AnyDeviceEntry
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.typing import ConfigType
 
 from .const import CONF_DHCP_SOFTWARE, CONF_SCOPE, DOMAIN, Scope
-from .coordinator import UbusConfigEntry, UbusDataUpdateCoordinator, async_get_ubus_data
+from .coordinator import (
+    UbusConfigEntry,
+    UbusDataUpdateCoordinator,
+    async_get_ubus_data,
+    get_arp_scan_issue_id,
+)
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
@@ -120,6 +126,11 @@ async def async_migrate_entry(hass: HomeAssistant, entry: UbusConfigEntry) -> No
 async def async_unload_entry(hass: HomeAssistant, entry: UbusConfigEntry) -> None:
     """Unload a config entry."""
     await hass.config_entries.async_unload_platforms_or_raise(entry, PLATFORMS)
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: UbusConfigEntry) -> None:
+    """Remove the repair issue of a removed config entry."""
+    ir.async_delete_issue(hass, DOMAIN, get_arp_scan_issue_id(entry))
 
 
 async def async_remove_config_entry_device(

@@ -23,7 +23,11 @@ from homeassistant.components.ubus.device_tracker import UbusScannerEntity
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import CONF_HOST, CONF_SSL, CONF_VERIFY_SSL
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.helpers import (
+    device_registry as dr,
+    entity_registry as er,
+    issue_registry as ir,
+)
 from homeassistant.setup import async_setup_component
 
 from .conftest import (
@@ -266,6 +270,133 @@ async def test_migrate_entry(
     assert entry.version == 2
     assert entry.minor_version == 2
     assert entry.data == MOCK_CONFIG
+
+
+async def _async_poll_arp_status(
+    hass: HomeAssistant,
+    mock_ubus_client: MagicMock,
+    freezer: FrozenDateTimeFactory,
+    reason: CapabilityReason,
+) -> None:
+    """Poll the router once, with arp-scan in the given state."""
+    get_presence = mock_ubus_client.return_value.get_presence
+    get_presence.return_value = replace(
+        get_presence.return_value, status=capabilities(arp=reason)
+    )
+    freezer.tick(UPDATE_INTERVAL)
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+
+@pytest.fixture
+async def lan_entry(
+    hass: HomeAssistant,
+    mock_ubus_client: MagicMock,
+    mock_config_entry: MockConfigEntry,
+) -> MockConfigEntry:
+    """Set up an entry which tracks the whole network with arp-scan."""
+    mock_config_entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(
+        mock_config_entry, data={**MOCK_CONFIG, CONF_SCOPE: Scope.LAN}
+    )
+    assert await hass.config_entries.async_setup(mock_config_entry.entry_id)
+    await hass.async_block_till_done()
+    return mock_config_entry
+
+
+@pytest.mark.parametrize(
+    ("reason", "translation_key"),
+    [
+        pytest.param(
+            CapabilityReason.NOT_INSTALLED, "arp_scan_not_installed", id="not_installed"
+        ),
+        pytest.param(
+            CapabilityReason.ACL_DENIED, "arp_scan_acl_denied", id="acl_denied"
+        ),
+    ],
+)
+async def test_arp_scan_lost(
+    hass: HomeAssistant,
+    mock_ubus_client: MagicMock,
+    lan_entry: MockConfigEntry,
+    issue_registry: ir.IssueRegistry,
+    freezer: FrozenDateTimeFactory,
+    reason: CapabilityReason,
+    translation_key: str,
+) -> None:
+    """Test an issue exists while arp-scan no longer works, also after a reload."""
+    issue_id = f"arp_scan_{lan_entry.entry_id}"
+    assert not issue_registry.async_get_issue(DOMAIN, issue_id)
+
+    await _async_poll_arp_status(hass, mock_ubus_client, freezer, reason)
+    issue = issue_registry.async_get_issue(DOMAIN, issue_id)
+    assert issue is not None
+    assert issue.translation_key == translation_key
+    assert lan_entry.state is ConfigEntryState.LOADED
+
+    issue_registry.async_delete(DOMAIN, issue_id)
+    assert await hass.config_entries.async_reload(lan_entry.entry_id)
+    await hass.async_block_till_done()
+    assert issue_registry.async_get_issue(DOMAIN, issue_id)
+
+    await _async_poll_arp_status(hass, mock_ubus_client, freezer, CapabilityReason.OK)
+    assert not issue_registry.async_get_issue(DOMAIN, issue_id)
+
+
+async def test_arp_scan_error_raises_no_issue(
+    hass: HomeAssistant,
+    mock_ubus_client: MagicMock,
+    lan_entry: MockConfigEntry,
+    issue_registry: ir.IssueRegistry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Test an error the user can't fix by changing the setup raises no issue."""
+    await _async_poll_arp_status(
+        hass, mock_ubus_client, freezer, CapabilityReason.ERROR
+    )
+    assert not issue_registry.issues
+
+
+async def test_arp_scan_never_available(
+    hass: HomeAssistant,
+    mock_ubus_client: MagicMock,
+    mock_config_entry: MockConfigEntry,
+    issue_registry: ir.IssueRegistry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Test no issue is raised for an entry set up without arp-scan."""
+    get_presence = mock_ubus_client.return_value.get_presence
+    get_presence.return_value = replace(
+        get_presence.return_value,
+        status=capabilities(arp=CapabilityReason.NOT_INSTALLED),
+    )
+    mock_config_entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(
+        mock_config_entry, data={**MOCK_CONFIG, CONF_SCOPE: Scope.LAN}
+    )
+    assert await hass.config_entries.async_setup(mock_config_entry.entry_id)
+    await _async_poll_arp_status(
+        hass, mock_ubus_client, freezer, CapabilityReason.NOT_INSTALLED
+    )
+    assert not issue_registry.issues
+
+
+async def test_arp_scan_issue_removed_with_entry(
+    hass: HomeAssistant,
+    mock_ubus_client: MagicMock,
+    lan_entry: MockConfigEntry,
+    issue_registry: ir.IssueRegistry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Test removing the entry removes its issue."""
+    await _async_poll_arp_status(
+        hass, mock_ubus_client, freezer, CapabilityReason.NOT_INSTALLED
+    )
+    assert issue_registry.async_get_issue(DOMAIN, f"arp_scan_{lan_entry.entry_id}")
+
+    assert await hass.config_entries.async_remove(lan_entry.entry_id)
+    await hass.async_block_till_done()
+    assert not issue_registry.issues
 
 
 async def test_unload_entry(

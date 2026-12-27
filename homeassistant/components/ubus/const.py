@@ -4,6 +4,7 @@ from enum import StrEnum
 
 DOMAIN = "ubus"
 
+CONF_ARP_SCAN_SEEN = "arp_scan_seen"
 CONF_DHCP_SOFTWARE = "dhcp_software"
 CONF_SCOPE = "scope"
 
