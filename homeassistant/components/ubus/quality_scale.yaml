@@ -7,9 +7,7 @@ rules:
   brands: done
   common-modules: done
   config-flow-test-coverage: done
-  config-flow:
-    status: todo
-    comment: The host, username and password fields have no data description.
+  config-flow: done
   dependency-transparency: done
   docs-actions:
     status: exempt

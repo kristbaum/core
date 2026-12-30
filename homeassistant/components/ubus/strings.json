@@ -17,7 +17,10 @@
           "verify_ssl": "[%key:common::config_flow::data::verify_ssl%]"
         },
         "data_description": {
+          "host": "The hostname or IP address of your OpenWrt router.",
+          "password": "The password to log in to the OpenWrt router.",
           "ssl": "Whether to connect to the router using SSL.",
+          "username": "The username to log in to the OpenWrt router.",
           "verify_ssl": "Whether to verify the router's SSL certificate."
         }
       }
