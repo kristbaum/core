@@ -91,6 +91,4 @@ rules:
   # Platinum
   async-dependency: done
   inject-websession: done
-  strict-typing:
-    status: todo
-    comment: The integration is not listed in .strict-typing.
+  strict-typing: done

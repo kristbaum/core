@@ -692,6 +692,7 @@ homeassistant.components.trend.*
 homeassistant.components.trmnl.*
 homeassistant.components.tts.*
 homeassistant.components.twentemilieu.*
+homeassistant.components.ubus.*
 homeassistant.components.unifi.*
 homeassistant.components.unifi_access.*
 homeassistant.components.unifiprotect.*
