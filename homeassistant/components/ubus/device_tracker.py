@@ -185,6 +185,7 @@ async def async_setup_entry(
 class UbusScannerEntity(ScannerEntity):
     """A client of any loaded OpenWrt router, owned by one config entry."""
 
+    _attr_has_entity_name = True
     _attr_should_poll = False
 
     def __init__(

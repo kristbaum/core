@@ -86,6 +86,7 @@ async def test_wifi_clients_are_tracked(
 
     assert {e.unique_id for e in entries} == {MAC_PHONE, MAC_LAPTOP}
     assert {e.original_name for e in entries} == {None}
+    assert all(e.has_entity_name for e in entries)
     devices = {e.unique_id: device_registry.async_get(e.device_id) for e in entries}
     assert {mac: device.name for mac, device in devices.items()} == expected_names
     assert {mac: device.connections for mac, device in devices.items()} == {
