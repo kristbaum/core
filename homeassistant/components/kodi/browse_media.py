@@ -2,7 +2,10 @@
 
 import asyncio
 import contextlib
-import logging
+from typing import Any
+
+from jsonrpc_base.jsonrpc import ProtocolError
+from pykodi import Kodi
 
 from homeassistant.components import media_source
 from homeassistant.components.media_player import (
@@ -15,13 +18,13 @@ from homeassistant.components.media_player import (
 PLAYABLE_MEDIA_TYPES = [
     MediaType.ALBUM,
     MediaType.ARTIST,
-    MediaType.TRACK,
+    MediaType.SEASON,
+    MediaType.TVSHOW,
 ]
 
 CONTAINER_TYPES_SPECIFIC_MEDIA_CLASS = {
     MediaType.ALBUM: MediaClass.ALBUM,
     MediaType.ARTIST: MediaClass.ARTIST,
-    MediaType.PLAYLIST: MediaClass.PLAYLIST,
     MediaType.SEASON: MediaClass.SEASON,
     MediaType.TVSHOW: MediaClass.TV_SHOW,
 }
@@ -31,18 +34,32 @@ CHILD_TYPE_MEDIA_CLASS = {
     MediaType.ALBUM: MediaClass.ALBUM,
     MediaType.ARTIST: MediaClass.ARTIST,
     MediaType.MOVIE: MediaClass.MOVIE,
-    MediaType.PLAYLIST: MediaClass.PLAYLIST,
     MediaType.TRACK: MediaClass.TRACK,
     MediaType.TVSHOW: MediaClass.TV_SHOW,
     MediaType.CHANNEL: MediaClass.CHANNEL,
     MediaType.EPISODE: MediaClass.EPISODE,
 }
 
-_LOGGER = logging.getLogger(__name__)
+# A season has its own ID format, and the radio folder is a channel type with a name
+LIBRARY_ID_MEDIA_TYPES = [
+    MediaType.ALBUM,
+    MediaType.ARTIST,
+    MediaType.EPISODE,
+    MediaType.MOVIE,
+    MediaType.TRACK,
+    MediaType.TVSHOW,
+]
+
+# The ID of the folder with the radio channels
+RADIO_CHANNELS = "radio"
+
+# Invalid params up to Kodi 21, not found since Kodi 22
+KODI_UNKNOWN_ID_ERRORS = (-32602, -32098)
 
 
-class UnknownMediaType(BrowseError):
-    """Unknown media type."""
+def _is_unknown_id_error(err: ProtocolError) -> bool:
+    """Return whether Kodi does not know the requested ID."""
+    return bool(err.args) and err.args[0] in KODI_UNKNOWN_ID_ERRORS
 
 
 async def build_item_response(media_library, payload, get_thumbnail_url=None):
@@ -64,7 +81,7 @@ async def build_item_response(media_library, payload, get_thumbnail_url=None):
     )
 
     if search_type in (MediaType.TVSHOW, MediaType.MOVIE) and search_id == "":
-        children.sort(key=lambda x: x.title.replace("The ", "", 1), reverse=False)
+        children.sort(key=lambda x: x.title.casefold().removeprefix("the "))
 
     response = BrowseMedia(
         media_class=CONTAINER_TYPES_SPECIFIC_MEDIA_CLASS.get(
@@ -81,7 +98,8 @@ async def build_item_response(media_library, payload, get_thumbnail_url=None):
 
     if search_type == "library_music":
         response.children_media_class = MediaClass.MUSIC
-    else:
+    # calculate_children_class fails on an empty list
+    elif children:
         response.calculate_children_class()
 
     return response
@@ -124,12 +142,12 @@ async def item_payload(item, get_thumbnail_url=None):
     elif "seasonid" in item:
         media_content_type = MediaType.SEASON
         media_content_id = f"{item['tvshowid']}/{item['season']}"
-        can_play = False
+        can_play = True
         can_expand = True
     elif "tvshowid" in item:
         media_content_type = MediaType.TVSHOW
         media_content_id = f"{item['tvshowid']}"
-        can_play = False
+        can_play = True
         can_expand = True
     elif "channelid" in item:
         media_content_type = MediaType.CHANNEL
@@ -144,16 +162,12 @@ async def item_payload(item, get_thumbnail_url=None):
         # possible content types: album, artist, movie, library_music, tvshow, channel
         media_class = MediaClass.DIRECTORY
         media_content_type = item["type"]
-        media_content_id = ""
+        media_content_id = item.get("folder_id", "")
         can_play = False
         can_expand = True
 
     if media_class is None:
-        try:
-            media_class = CHILD_TYPE_MEDIA_CLASS[media_content_type]
-        except KeyError as err:
-            _LOGGER.debug("Unknown media type received: %s", media_content_type)
-            raise UnknownMediaType from err
+        media_class = CHILD_TYPE_MEDIA_CLASS[media_content_type]
 
     if "art" in item:
         thumbnail = item["art"].get("poster", item.get("thumbnail"))
@@ -200,24 +214,24 @@ async def library_payload(hass):
     )
 
     library = {
-        "library_music": "Music",
-        MediaType.MOVIE: "Movies",
-        MediaType.TVSHOW: "TV shows",
-        MediaType.CHANNEL: "Channels",
+        ("library_music", ""): "Music",
+        (MediaType.MOVIE, ""): "Movies",
+        (MediaType.TVSHOW, ""): "TV shows",
+        (MediaType.CHANNEL, ""): "Channels",
+        (MediaType.CHANNEL, RADIO_CHANNELS): "Radio",
     }
 
     library_info.children = await asyncio.gather(
         *(
             item_payload(
                 {
-                    "label": item["label"],
-                    "type": item["type"],
-                    "uri": item["type"],
+                    "label": name,
+                    "type": type_,
+                    "uri": type_,
+                    "folder_id": folder_id,
                 },
             )
-            for item in [
-                {"label": name, "type": type_} for type_, name in library.items()
-            ]
+            for (type_, folder_id), name in library.items()
         )
     )
 
@@ -237,13 +251,88 @@ async def library_payload(hass):
     return library_info
 
 
+async def resolve_season(media_library: Kodi, media_id: str) -> tuple[int, int] | None:
+    """Return the TV show ID and the season number of a season, None if invalid."""
+    if "/" in media_id:
+        ids: list[Any] = media_id.split("/", 1)
+    elif media_id.isdecimal():
+        try:
+            details = await media_library.get_season_details(
+                season_id=int(media_id), properties=["tvshowid", "season"]
+            )
+        except ProtocolError as err:
+            if not _is_unknown_id_error(err):
+                raise
+            return None
+        season_details = details.get("seasondetails") or {}
+        ids = [season_details.get("tvshowid"), season_details.get("season")]
+    else:
+        return None
+
+    if not all(str(item).isdecimal() for item in ids):
+        return None
+    return int(ids[0]), int(ids[1])
+
+
+async def _get_season_info(media_library, search_id, properties):
+    """Fetch episodes and metadata for a TV show season."""
+    if (resolved := await resolve_season(media_library, search_id)) is None:
+        return None, None, None
+    tv_show_id, season_id = resolved
+
+    try:
+        episodes = await media_library.get_episodes(
+            tv_show_id=tv_show_id,
+            season_id=season_id,
+            properties=["thumbnail", "art"],
+        )
+    except ProtocolError as err:
+        if not _is_unknown_id_error(err):
+            raise
+        return None, None, None
+
+    thumbnail = None
+    title = None
+    media = episodes.get("episodes")
+    if media is not None:
+        # The episodes of a season can include specials Kodi sorts into it
+        seasons = await media_library.get_seasons(
+            tv_show_id=tv_show_id, properties=["season", *properties]
+        )
+        season = next(
+            (
+                item
+                for item in seasons.get("seasons") or []
+                if item["season"] == season_id
+            ),
+            None,
+        )
+        if season is None:
+            title = f"Season {season_id}"
+        else:
+            thumbnail = media_library.thumbnail_url(
+                season["art"].get("poster", season.get("thumbnail"))
+            )
+            title = season["label"]
+
+    return thumbnail, title, media
+
+
 async def get_media_info(media_library, search_id, search_type):
     """Fetch media/album."""
     thumbnail = None
     title = None
     media = None
 
+    if (
+        search_id
+        and search_type in LIBRARY_ID_MEDIA_TYPES
+        and not search_id.isdecimal()
+    ):
+        return None, None, None
+
     properties = ["thumbnail", "art"]
+    # Kodi leaves out the list when no album, artist or song matches
     if search_type == MediaType.ALBUM:
         if search_id:
             album = await media_library.get_album_details(
@@ -267,10 +356,10 @@ async def get_media_info(media_library, search_id, search_type):
                     "art",
                 ],
             )
-            media = media.get("songs")
+            media = media.get("songs", [])
         else:
             media = await media_library.get_albums(properties=properties)
-            media = media.get("albums")
+            media = media.get("albums", [])
             title = "Albums"
 
     elif search_type == MediaType.ARTIST:
@@ -278,7 +367,7 @@ async def get_media_info(media_library, search_id, search_type):
             media = await media_library.get_albums(
                 artist_id=int(search_id), properties=properties
             )
-            media = media.get("albums")
+            media = media.get("albums", [])
             artist = await media_library.get_artist_details(
                 artist_id=int(search_id), properties=properties
             )
@@ -290,7 +379,7 @@ async def get_media_info(media_library, search_id, search_type):
             title = artist["artistdetails"]["label"]
         else:
             media = await media_library.get_artists(properties)
-            media = media.get("artists")
+            media = media.get("artists", [])
             title = "Artists"
 
     elif search_type == "library_music":
@@ -335,23 +424,9 @@ async def get_media_info(media_library, search_id, search_type):
             title = "TV Shows"
 
     elif search_type == MediaType.SEASON:
-        tv_show_id, season_id = search_id.split("/", 1)
-        media = await media_library.get_episodes(
-            tv_show_id=int(tv_show_id),
-            season_id=int(season_id),
-            properties=["thumbnail", "tvshowid", "seasonid", "art"],
+        thumbnail, title, media = await _get_season_info(
+            media_library, search_id, properties
         )
-        media = media.get("episodes")
-        if media:
-            season = await media_library.get_season_details(
-                season_id=int(media[0]["seasonid"]), properties=properties
-            )
-            thumbnail = media_library.thumbnail_url(
-                season["seasondetails"]["art"].get(
-                    "poster", season["seasondetails"].get("thumbnail")
-                )
-            )
-            title = season["seasondetails"]["label"]
 
     elif search_type == MediaType.EPISODE:
         if search_id:
@@ -382,27 +457,21 @@ async def get_media_info(media_library, search_id, search_type):
             title = song["songdetails"]["label"]
 
     elif search_type == MediaType.CHANNEL:
-        # A channel is asked for by id when its thumbnail is fetched through the
-        # media player proxy, the route an external client takes. There is no
-        # call for a single channel, so it is picked out of the list; the EPG
-        # that the listing needs is then not worth fetching.
-        channel_properties = ["thumbnail"]
-        if not search_id:
-            channel_properties += ["channeltype", "channel", "broadcastnow"]
-
-        channels = await media_library.get_channels(
-            channel_group_id="alltv", properties=channel_properties
-        )
-        media = channels.get("channels")
-
-        title = "Channels"
-
-        if search_id:
-            channel = next(
-                (item for item in media or [] if str(item["channelid"]) == search_id),
-                None,
+        if search_id in ("", RADIO_CHANNELS):
+            radio = search_id == RADIO_CHANNELS
+            channels = await media_library.get_channels(
+                channel_group_id="allradio" if radio else "alltv",
+                properties=["thumbnail", "channeltype", "channel", "broadcastnow"],
             )
-            if channel:
-                thumbnail = media_library.thumbnail_url(channel.get("thumbnail"))
+            media = channels.get("channels")
+            title = "Radio" if radio else "Channels"
+        elif search_id.isdecimal():
+            # The media player proxy asks for the image of a single channel
+            channel = await media_library.get_channel_details(
+                channel_id=int(search_id), properties=["thumbnail"]
+            )
+            thumbnail = media_library.thumbnail_url(
+                channel["channeldetails"].get("thumbnail")
+            )
 
     return thumbnail, title, media

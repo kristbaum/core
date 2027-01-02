@@ -4,7 +4,11 @@ from datetime import timedelta
 from unittest.mock import MagicMock
 
 from aioasuswrt.asuswrt import Device as LegacyDevice
-from asusrouter.modules.clients import ARClientsSource, ARClientsSourceUniversal
+from asusrouter.modules.clients import (
+    ARClient,
+    ARClientsSource,
+    ARClientsSourceUniversal,
+)
 from freezegun.api import FrozenDateTimeFactory
 import pytest
 from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
@@ -239,3 +243,74 @@ async def test_client_name_follows_the_router(
     )
     assert device is not None
     assert device.name == expected_name
+
+
+@pytest.mark.parametrize(
+    "config",
+    [
+        pytest.param(CONFIG_DATA_HTTP, id="http"),
+        pytest.param(CONFIG_DATA_TELNET, id="legacy"),
+    ],
+)
+@pytest.mark.usefixtures("connect_http", "connect_legacy")
+async def test_client_via_router(
+    hass: HomeAssistant,
+    device_registry: dr.DeviceRegistry,
+    config: dict,
+) -> None:
+    """Test a client device links to the router as its via device."""
+    config_entry = MockConfigEntry(
+        domain=DOMAIN, data=config, unique_id=ROUTER_MAC_ADDR
+    )
+    config_entry.add_to_hass(hass)
+
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    router_device = device_registry.async_get_device_by_identifier(
+        (DOMAIN, ROUTER_MAC_ADDR), config_entry.entry_id
+    )
+    assert router_device is not None
+    client_device = device_registry.async_get_device_by_connection(
+        (dr.CONNECTION_NETWORK_MAC, dr.format_mac(MOCK_MACS[0])),
+        config_entry.entry_id,
+    )
+    assert client_device is not None
+    assert client_device.via_device_id == router_device.id
+
+
+@pytest.mark.usefixtures("connect_http")
+async def test_update_of_another_router(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    entity_registry: er.EntityRegistry,
+    mock_devices_http: dict[str, ARClient],
+) -> None:
+    """Test an update of one router does not write the trackers of another."""
+    entry = MockConfigEntry(
+        domain=DOMAIN, data=CONFIG_DATA_HTTP, unique_id=ROUTER_MAC_ADDR
+    )
+    entry.add_to_hass(hass)
+    entity_id = entity_registry.async_get_or_create(
+        device_tracker.DOMAIN,
+        DOMAIN,
+        dr.format_mac(MOCK_MACS[0]),
+        config_entry=entry,
+    ).entity_id
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert (state := hass.states.get(entity_id))
+    last_reported = state.last_reported
+
+    # Both routers use the same mock, but a client has only one tracker
+    mock_devices_http.clear()
+    other_entry = MockConfigEntry(
+        domain=DOMAIN, data=CONFIG_DATA_HTTP, unique_id="a1:b2:c3:d4:e5:f7"
+    )
+    other_entry.add_to_hass(hass)
+    freezer.tick()
+    assert await hass.config_entries.async_setup(other_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert (state := hass.states.get(entity_id))
+    assert state.last_reported == last_reported

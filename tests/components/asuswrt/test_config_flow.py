@@ -1,5 +1,6 @@
 """Tests for the AsusWrt config flow."""
 
+from pathlib import Path
 from socket import gaierror
 from typing import Any
 from unittest.mock import MagicMock, patch
@@ -10,7 +11,6 @@ from pytest_homeassistant.common import MockConfigEntry
 
 from homeassistant.components.asuswrt.const import (
     CONF_DNSMASQ,
-    CONF_INTERFACE,
     CONF_MORE_OPTIONS,
     CONF_REQUIRE_IP,
     CONF_SSH_KEY,
@@ -84,15 +84,6 @@ def mock_controller_patch_get_host():
         f"{ASUSWRT_BASE}.config_flow.socket.gethostbyname", return_value="192.168.1.1"
     ) as get_host_mock:
         yield get_host_mock
-
-
-@pytest.fixture(name="patch_is_file", autouse=True)
-def mock_controller_patch_is_file():
-    """Mock the config flow _is_file helper."""
-    with patch(
-        f"{ASUSWRT_BASE}.config_flow._is_file", return_value=True
-    ) as is_file_mock:
-        yield is_file_mock
 
 
 @pytest.mark.parametrize(
@@ -257,17 +248,12 @@ async def test_error_password_and_ssh(hass: HomeAssistant) -> None:
 
 
 @pytest.mark.usefixtures("connect_legacy", "patch_setup_entry")
-async def test_error_invalid_ssh(hass: HomeAssistant, patch_is_file) -> None:
+async def test_error_invalid_ssh(hass: HomeAssistant, tmp_path: Path) -> None:
     """Test we abort if invalid ssh file is provided."""
+    ssh_key = tmp_path / SSH_KEY
     config_data = {k: v for k, v in CONFIG_SCHEMA_SSH.items() if k != CONF_PASSWORD}
-    config_data[CONF_MORE_OPTIONS] = {CONF_SSH_KEY: SSH_KEY}
+    config_data[CONF_MORE_OPTIONS] = {CONF_SSH_KEY: str(ssh_key)}
 
-    def mock_is_file(file) -> bool:
-        if str(file).endswith(SSH_KEY):
-            return False
-        return True
-
-    patch_is_file.side_effect = mock_is_file
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": SOURCE_USER}
     )
@@ -283,7 +269,7 @@ async def test_error_invalid_ssh(hass: HomeAssistant, patch_is_file) -> None:
     assert result["type"] is FlowResultType.FORM
     assert result["errors"] == {CONF_BASE: "ssh_not_file"}
 
-    patch_is_file.side_effect = None
+    ssh_key.touch()
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"],
         user_input=config_data,
@@ -345,10 +331,9 @@ async def test_abort_if_not_unique_id_setup(hass: HomeAssistant) -> None:
     assert result["reason"] == "no_unique_id"
 
 
-async def test_update_uniqueid_exist(
-    hass: HomeAssistant, connect_http, patch_setup_entry
-) -> None:
-    """Test we update entry if uniqueid is already configured."""
+@pytest.mark.usefixtures("connect_http")
+async def test_abort_if_already_configured(hass: HomeAssistant) -> None:
+    """Test we abort and keep the entry if the router is already configured."""
     existing_entry = MockConfigEntry(
         domain=DOMAIN,
         data={**CONFIG_DATA_HTTP, CONF_HOST: "10.10.10.10"},
@@ -369,12 +354,10 @@ async def test_update_uniqueid_exist(
     )
     await hass.async_block_till_done()
 
-    assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert result["title"] == HOST
-    assert result["data"] == CONFIG_DATA_HTTP
-    assert result["result"].unique_id == ROUTER_MAC_ADDR
-    prev_entry = hass.config_entries.async_get_entry(existing_entry.entry_id)
-    assert not prev_entry
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+    assert hass.config_entries.async_entries(DOMAIN) == [existing_entry]
+    assert existing_entry.data[CONF_HOST] == "10.10.10.10"
 
 
 async def test_abort_invalid_unique_id(hass: HomeAssistant, connect_legacy) -> None:
@@ -500,6 +483,7 @@ async def test_options_flow_ap(hass: HomeAssistant, patch_setup_entry) -> None:
 
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "init"
+    assert CONF_DNSMASQ not in result["data_schema"].schema
     assert CONF_REQUIRE_IP in result["data_schema"].schema
 
     result = await hass.config_entries.options.async_configure(
@@ -507,8 +491,6 @@ async def test_options_flow_ap(hass: HomeAssistant, patch_setup_entry) -> None:
         user_input={
             CONF_CONSIDER_HOME: 20,
             CONF_TRACK_UNKNOWN: True,
-            CONF_INTERFACE: "aaa",
-            CONF_DNSMASQ: "bbb",
             CONF_REQUIRE_IP: False,
         },
     )
@@ -517,8 +499,6 @@ async def test_options_flow_ap(hass: HomeAssistant, patch_setup_entry) -> None:
     assert config_entry.options == {
         CONF_CONSIDER_HOME: 20,
         CONF_TRACK_UNKNOWN: True,
-        CONF_INTERFACE: "aaa",
-        CONF_DNSMASQ: "bbb",
         CONF_REQUIRE_IP: False,
     }
 
@@ -544,7 +524,6 @@ async def test_options_flow_router(hass: HomeAssistant, patch_setup_entry) -> No
         user_input={
             CONF_CONSIDER_HOME: 20,
             CONF_TRACK_UNKNOWN: True,
-            CONF_INTERFACE: "aaa",
             CONF_DNSMASQ: "bbb",
         },
     )
@@ -553,7 +532,6 @@ async def test_options_flow_router(hass: HomeAssistant, patch_setup_entry) -> No
     assert config_entry.options == {
         CONF_CONSIDER_HOME: 20,
         CONF_TRACK_UNKNOWN: True,
-        CONF_INTERFACE: "aaa",
         CONF_DNSMASQ: "bbb",
     }
 
@@ -572,7 +550,6 @@ async def test_options_flow_http(hass: HomeAssistant, patch_setup_entry) -> None
 
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "init"
-    assert CONF_INTERFACE not in result["data_schema"].schema
     assert CONF_DNSMASQ not in result["data_schema"].schema
     assert CONF_REQUIRE_IP not in result["data_schema"].schema
 
@@ -632,25 +609,44 @@ async def test_reconfigure(hass: HomeAssistant, connect_http: MagicMock) -> None
     assert connect_http.return_value.async_connect.await_count == 2
 
 
+@pytest.mark.parametrize(
+    ("more_options", "error"),
+    [
+        pytest.param({}, "pwd_or_ssh", id="pwd_or_ssh"),
+        pytest.param(
+            {CONF_SSH_KEY: "/missing/ssh_key"}, "ssh_not_file", id="ssh_not_file"
+        ),
+    ],
+)
 @pytest.mark.usefixtures("connect_legacy", "patch_setup_entry")
-async def test_reconfigure_password_to_ssh_key(hass: HomeAssistant) -> None:
-    """Test reconfiguring a legacy router from a password to an SSH key."""
+async def test_reconfigure_password_to_ssh_key(
+    hass: HomeAssistant, tmp_path: Path, more_options: dict[str, Any], error: str
+) -> None:
+    """Test reconfiguring from a password to an SSH key shows errors and can recover."""
+    ssh_key = tmp_path / SSH_KEY
+    ssh_key.touch()
     entry = MockConfigEntry(
         domain=DOMAIN,
         data={**CONFIG_DATA, CONF_PROTOCOL: PROTOCOL_SSH, CONF_MODE: MODE_AP},
         unique_id=ROUTER_MAC_ADDR,
-        minor_version=2,
+        minor_version=3,
     )
     entry.add_to_hass(hass)
+    user_input = {CONF_HOST: HOST, CONF_USERNAME: "user"}
 
     result = await entry.start_reconfigure_flow(hass)
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"],
-        user_input={
-            CONF_HOST: HOST,
-            CONF_USERNAME: "user",
-            CONF_MORE_OPTIONS: {CONF_SSH_KEY: SSH_KEY},
-        },
+        user_input={**user_input, CONF_MORE_OPTIONS: more_options},
+    )
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "reconfigure"
+    assert result["errors"] == {CONF_BASE: error}
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        user_input={**user_input, CONF_MORE_OPTIONS: {CONF_SSH_KEY: str(ssh_key)}},
     )
 
     assert result["type"] is FlowResultType.ABORT
@@ -658,7 +654,7 @@ async def test_reconfigure_password_to_ssh_key(hass: HomeAssistant) -> None:
     assert entry.data == {
         CONF_HOST: HOST,
         CONF_USERNAME: "user",
-        CONF_SSH_KEY: SSH_KEY,
+        CONF_SSH_KEY: str(ssh_key),
         CONF_PROTOCOL: PROTOCOL_SSH,
         CONF_MODE: MODE_AP,
     }
@@ -688,7 +684,7 @@ async def test_reconfigure_invalid_input(
 ) -> None:
     """Test reconfigure shows input errors and can recover."""
     entry = MockConfigEntry(
-        domain=DOMAIN, data=CONFIG_DATA_HTTP, unique_id=ROUTER_MAC_ADDR, minor_version=2
+        domain=DOMAIN, data=CONFIG_DATA_HTTP, unique_id=ROUTER_MAC_ADDR, minor_version=3
     )
     entry.add_to_hass(hass)
 
@@ -711,6 +707,37 @@ async def test_reconfigure_invalid_input(
     assert entry.data == CONFIG_DATA_HTTP
 
 
+@pytest.mark.usefixtures("connect_http", "patch_setup_entry")
+async def test_reconfigure_invalid_host(
+    hass: HomeAssistant, patch_get_host: MagicMock
+) -> None:
+    """Test reconfigure shows an invalid host error and can recover."""
+    entry = MockConfigEntry(
+        domain=DOMAIN, data=CONFIG_DATA_HTTP, unique_id=ROUTER_MAC_ADDR, minor_version=3
+    )
+    entry.add_to_hass(hass)
+    patch_get_host.side_effect = gaierror
+
+    result = await entry.start_reconfigure_flow(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        user_input={**CONFIG_DATA, CONF_MORE_OPTIONS: {CONF_PORT: 8443}},
+    )
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "reconfigure"
+    assert result["errors"] == {CONF_BASE: "invalid_host"}
+
+    patch_get_host.side_effect = None
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        user_input={**CONFIG_DATA, CONF_MORE_OPTIONS: {CONF_PORT: 8443}},
+    )
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reconfigure_successful"
+
+
 @pytest.mark.parametrize(
     ("side_effect", "error"),
     [
@@ -728,7 +755,7 @@ async def test_reconfigure_connection_errors(
 ) -> None:
     """Test reconfigure shows connection errors and can recover."""
     entry = MockConfigEntry(
-        domain=DOMAIN, data=CONFIG_DATA_HTTP, unique_id=ROUTER_MAC_ADDR, minor_version=2
+        domain=DOMAIN, data=CONFIG_DATA_HTTP, unique_id=ROUTER_MAC_ADDR, minor_version=3
     )
     entry.add_to_hass(hass)
     connect_http.return_value.connected = False
@@ -764,7 +791,7 @@ async def test_reconfigure_unique_id_mismatch(hass: HomeAssistant) -> None:
         domain=DOMAIN,
         data=CONFIG_DATA_HTTP,
         unique_id="11:22:33:44:55:66",
-        minor_version=2,
+        minor_version=3,
     )
     entry.add_to_hass(hass)
 

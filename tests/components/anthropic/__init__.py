@@ -55,8 +55,156 @@ from anthropic.types.web_fetch_tool_result_block import (
 
 model_list = [
     ModelInfo(
+        id="claude-sonnet-5-6",
+        capabilities=ModelCapabilities(
+            async_tools=CapabilitySupport(supported=True),
+            batch=CapabilitySupport(supported=True),
+            citations=CapabilitySupport(supported=True),
+            code_execution=CapabilitySupport(supported=True),
+            context_management=ContextManagementCapability(
+                clear_thinking_20251015=CapabilitySupport(supported=True),
+                clear_tool_uses_20250919=CapabilitySupport(supported=True),
+                compact_20260112=CapabilitySupport(supported=True),
+                supported=True,
+            ),
+            effort=EffortCapability(
+                high=CapabilitySupport(supported=True),
+                low=CapabilitySupport(supported=True),
+                max=CapabilitySupport(supported=True),
+                medium=CapabilitySupport(supported=True),
+                supported=True,
+                xhigh=CapabilitySupport(supported=True),
+            ),
+            image_input=CapabilitySupport(supported=True),
+            pdf_input=CapabilitySupport(supported=True),
+            server_tools=ServerToolsCapability(
+                code_execution=CapabilitySupport(supported=True),
+                supported=True,
+                web_search=CapabilitySupport(supported=True),
+            ),
+            structured_outputs=CapabilitySupport(supported=True),
+            thinking=ThinkingCapability(
+                supported=True,
+                types=ThinkingTypes(
+                    adaptive=CapabilitySupport(supported=True),
+                    between_tools=CapabilitySupport(supported=False),
+                    disabled=CapabilitySupport(supported=False),
+                    enabled=CapabilitySupport(supported=False),
+                ),
+            ),
+        ),
+        created_at=dt.datetime(2026, 12, 21, 0, 0, tzinfo=dt.UTC),
+        deprecated_at=None,
+        display_name="Claude Sonnet 5.6",
+        lifecycle="active",
+        line="sonnet",
+        max_input_tokens=1000000,
+        max_tokens=128000,
+        retires_at=None,
+        type="model",
+    ),
+    ModelInfo(
+        id="claude-opus-5-6",
+        capabilities=ModelCapabilities(
+            async_tools=CapabilitySupport(supported=True),
+            batch=CapabilitySupport(supported=True),
+            citations=CapabilitySupport(supported=True),
+            code_execution=CapabilitySupport(supported=True),
+            context_management=ContextManagementCapability(
+                clear_thinking_20251015=CapabilitySupport(supported=True),
+                clear_tool_uses_20250919=CapabilitySupport(supported=True),
+                compact_20260112=CapabilitySupport(supported=True),
+                supported=True,
+            ),
+            effort=EffortCapability(
+                high=CapabilitySupport(supported=True),
+                low=CapabilitySupport(supported=True),
+                max=CapabilitySupport(supported=True),
+                medium=CapabilitySupport(supported=True),
+                supported=True,
+                xhigh=CapabilitySupport(supported=True),
+            ),
+            image_input=CapabilitySupport(supported=True),
+            pdf_input=CapabilitySupport(supported=True),
+            server_tools=ServerToolsCapability(
+                code_execution=CapabilitySupport(supported=True),
+                supported=True,
+                web_search=CapabilitySupport(supported=True),
+            ),
+            structured_outputs=CapabilitySupport(supported=True),
+            thinking=ThinkingCapability(
+                supported=True,
+                types=ThinkingTypes(
+                    adaptive=CapabilitySupport(supported=True),
+                    between_tools=CapabilitySupport(supported=False),
+                    disabled=CapabilitySupport(supported=False),
+                    enabled=CapabilitySupport(supported=False),
+                ),
+            ),
+        ),
+        created_at=dt.datetime(2026, 12, 21, 0, 0, tzinfo=dt.UTC),
+        deprecated_at=None,
+        display_name="Claude Opus 5.6",
+        lifecycle="active",
+        line="opus",
+        max_input_tokens=1000000,
+        max_tokens=128000,
+        retires_at=None,
+        type="model",
+    ),
+    ModelInfo(
+        id="claude-fable-5-2",
+        capabilities=ModelCapabilities(
+            async_tools=CapabilitySupport(supported=True),
+            batch=CapabilitySupport(supported=True),
+            citations=CapabilitySupport(supported=True),
+            code_execution=CapabilitySupport(supported=True),
+            context_management=ContextManagementCapability(
+                clear_thinking_20251015=CapabilitySupport(supported=True),
+                clear_tool_uses_20250919=CapabilitySupport(supported=True),
+                compact_20260112=CapabilitySupport(supported=True),
+                supported=True,
+            ),
+            effort=EffortCapability(
+                high=CapabilitySupport(supported=True),
+                low=CapabilitySupport(supported=True),
+                max=CapabilitySupport(supported=True),
+                medium=CapabilitySupport(supported=True),
+                supported=True,
+                xhigh=CapabilitySupport(supported=True),
+            ),
+            image_input=CapabilitySupport(supported=True),
+            pdf_input=CapabilitySupport(supported=True),
+            server_tools=ServerToolsCapability(
+                code_execution=CapabilitySupport(supported=True),
+                supported=True,
+                web_search=CapabilitySupport(supported=True),
+            ),
+            structured_outputs=CapabilitySupport(supported=True),
+            thinking=ThinkingCapability(
+                supported=True,
+                types=ThinkingTypes(
+                    adaptive=CapabilitySupport(supported=True),
+                    between_tools=CapabilitySupport(supported=False),
+                    disabled=CapabilitySupport(supported=False),
+                    enabled=CapabilitySupport(supported=False),
+                ),
+            ),
+        ),
+        created_at=dt.datetime(2026, 11, 9, 18, 30, tzinfo=dt.UTC),
+        deprecated_at=None,
+        display_name="Claude Fable 5.2",
+        lifecycle="active",
+        line="fable",
+        max_input_tokens=1000000,
+        max_tokens=128000,
+        retires_at=None,
+        type="model",
+    ),
+    ModelInfo(
         id="claude-haiku-5-5",
         capabilities=ModelCapabilities(
+            async_tools=CapabilitySupport(supported=True),
             batch=CapabilitySupport(supported=True),
             citations=CapabilitySupport(supported=True),
             code_execution=CapabilitySupport(supported=True),
@@ -105,6 +253,7 @@ model_list = [
     ModelInfo(
         id="claude-sonnet-5-5",
         capabilities=ModelCapabilities(
+            async_tools=CapabilitySupport(supported=True),
             batch=CapabilitySupport(supported=True),
             citations=CapabilitySupport(supported=True),
             code_execution=CapabilitySupport(supported=True),
@@ -153,6 +302,7 @@ model_list = [
     ModelInfo(
         id="claude-opus-5-5",
         capabilities=ModelCapabilities(
+            async_tools=CapabilitySupport(supported=True),
             batch=CapabilitySupport(supported=True),
             citations=CapabilitySupport(supported=True),
             code_execution=CapabilitySupport(supported=True),
@@ -201,6 +351,7 @@ model_list = [
     ModelInfo(
         id="claude-fable-5-1",
         capabilities=ModelCapabilities(
+            async_tools=CapabilitySupport(supported=True),
             batch=CapabilitySupport(supported=True),
             citations=CapabilitySupport(supported=True),
             code_execution=CapabilitySupport(supported=True),
@@ -249,6 +400,7 @@ model_list = [
     ModelInfo(
         id="claude-opus-5",
         capabilities=ModelCapabilities(
+            async_tools=CapabilitySupport(supported=True),
             batch=CapabilitySupport(supported=True),
             citations=CapabilitySupport(supported=True),
             code_execution=CapabilitySupport(supported=True),
@@ -297,6 +449,7 @@ model_list = [
     ModelInfo(
         id="claude-sonnet-5",
         capabilities=ModelCapabilities(
+            async_tools=CapabilitySupport(supported=True),
             batch=CapabilitySupport(supported=True),
             citations=CapabilitySupport(supported=True),
             code_execution=CapabilitySupport(supported=True),
@@ -345,6 +498,7 @@ model_list = [
     ModelInfo(
         id="claude-fable-5",
         capabilities=ModelCapabilities(
+            async_tools=CapabilitySupport(supported=True),
             batch=CapabilitySupport(supported=True),
             citations=CapabilitySupport(supported=True),
             code_execution=CapabilitySupport(supported=True),
@@ -393,6 +547,7 @@ model_list = [
     ModelInfo(
         id="claude-opus-4-8",
         capabilities=ModelCapabilities(
+            async_tools=CapabilitySupport(supported=True),
             batch=CapabilitySupport(supported=True),
             citations=CapabilitySupport(supported=True),
             code_execution=CapabilitySupport(supported=True),
@@ -441,6 +596,7 @@ model_list = [
     ModelInfo(
         id="claude-opus-4-7",
         capabilities=ModelCapabilities(
+            async_tools=CapabilitySupport(supported=False),
             batch=CapabilitySupport(supported=True),
             citations=CapabilitySupport(supported=True),
             code_execution=CapabilitySupport(supported=True),
@@ -489,6 +645,7 @@ model_list = [
     ModelInfo(
         id="claude-sonnet-4-6",
         capabilities=ModelCapabilities(
+            async_tools=CapabilitySupport(supported=False),
             batch=CapabilitySupport(supported=True),
             citations=CapabilitySupport(supported=True),
             code_execution=CapabilitySupport(supported=True),
@@ -537,6 +694,7 @@ model_list = [
     ModelInfo(
         id="claude-opus-4-6",
         capabilities=ModelCapabilities(
+            async_tools=CapabilitySupport(supported=False),
             batch=CapabilitySupport(supported=True),
             citations=CapabilitySupport(supported=True),
             code_execution=CapabilitySupport(supported=True),
@@ -583,56 +741,9 @@ model_list = [
         type="model",
     ),
     ModelInfo(
-        id="claude-opus-4-5-20251101",
-        capabilities=ModelCapabilities(
-            batch=CapabilitySupport(supported=True),
-            citations=CapabilitySupport(supported=True),
-            code_execution=CapabilitySupport(supported=True),
-            context_management=ContextManagementCapability(
-                clear_thinking_20251015=CapabilitySupport(supported=True),
-                clear_tool_uses_20250919=CapabilitySupport(supported=True),
-                compact_20260112=CapabilitySupport(supported=False),
-                supported=True,
-            ),
-            effort=EffortCapability(
-                high=CapabilitySupport(supported=True),
-                low=CapabilitySupport(supported=True),
-                max=CapabilitySupport(supported=False),
-                medium=CapabilitySupport(supported=True),
-                supported=True,
-                xhigh=CapabilitySupport(supported=False),
-            ),
-            image_input=CapabilitySupport(supported=True),
-            pdf_input=CapabilitySupport(supported=True),
-            server_tools=ServerToolsCapability(
-                code_execution=CapabilitySupport(supported=True),
-                supported=True,
-                web_search=CapabilitySupport(supported=True),
-            ),
-            structured_outputs=CapabilitySupport(supported=True),
-            thinking=ThinkingCapability(
-                supported=True,
-                types=ThinkingTypes(
-                    adaptive=CapabilitySupport(supported=False),
-                    between_tools=CapabilitySupport(supported=False),
-                    disabled=CapabilitySupport(supported=True),
-                    enabled=CapabilitySupport(supported=True),
-                ),
-            ),
-        ),
-        created_at=dt.datetime(2025, 11, 24, 0, 0, tzinfo=dt.UTC),
-        deprecated_at=None,
-        display_name="Claude Opus 4.5",
-        lifecycle="active",
-        line="opus",
-        max_input_tokens=200000,
-        max_tokens=64000,
-        retires_at=None,
-        type="model",
-    ),
-    ModelInfo(
         id="claude-haiku-4-5-20251001",
         capabilities=ModelCapabilities(
+            async_tools=CapabilitySupport(supported=False),
             batch=CapabilitySupport(supported=True),
             citations=CapabilitySupport(supported=True),
             code_execution=CapabilitySupport(supported=False),
@@ -679,8 +790,9 @@ model_list = [
         type="model",
     ),
     ModelInfo(
-        id="claude-sonnet-4-5-20250929",
+        id="claude-opus-4-5-20251101",
         capabilities=ModelCapabilities(
+            async_tools=CapabilitySupport(supported=False),
             batch=CapabilitySupport(supported=True),
             citations=CapabilitySupport(supported=True),
             code_execution=CapabilitySupport(supported=True),
@@ -691,11 +803,11 @@ model_list = [
                 supported=True,
             ),
             effort=EffortCapability(
-                high=CapabilitySupport(supported=False),
-                low=CapabilitySupport(supported=False),
+                high=CapabilitySupport(supported=True),
+                low=CapabilitySupport(supported=True),
                 max=CapabilitySupport(supported=False),
-                medium=CapabilitySupport(supported=False),
-                supported=False,
+                medium=CapabilitySupport(supported=True),
+                supported=True,
                 xhigh=CapabilitySupport(supported=False),
             ),
             image_input=CapabilitySupport(supported=True),
@@ -716,14 +828,14 @@ model_list = [
                 ),
             ),
         ),
-        created_at=dt.datetime(2025, 9, 29, 0, 0, tzinfo=dt.UTC),
-        deprecated_at=dt.datetime(2026, 9, 30, 18, 30, tzinfo=dt.UTC),
-        display_name="Claude Sonnet 4.5",
+        created_at=dt.datetime(2025, 11, 24, 0, 0, tzinfo=dt.UTC),
+        deprecated_at=dt.datetime(2026, 11, 23, 18, 30, tzinfo=dt.UTC),
+        display_name="Claude Opus 4.5",
         lifecycle="deprecated",
-        line="sonnet",
+        line="opus",
         max_input_tokens=200000,
         max_tokens=64000,
-        retires_at=dt.datetime(2026, 11, 30, 17, 0, tzinfo=dt.UTC),
+        retires_at=dt.datetime(2027, 1, 22, 20, 0, tzinfo=dt.UTC),
         type="model",
     ),
 ]

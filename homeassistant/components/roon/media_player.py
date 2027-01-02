@@ -478,16 +478,14 @@ class RoonDevice(MediaPlayerEntity):
             _LOGGER.error("No zone data for %s", self.name)
             return
 
-        sync_available = {}
-        for zone in self._server.zones.values():
-            for output in zone["outputs"]:
-                if (
-                    zone["display_name"] != self.name
-                    and output["output_id"]
-                    in self.player_data["can_group_with_output_ids"]
-                    and zone["display_name"] not in sync_available
-                ):
-                    sync_available[zone["display_name"]] = output["output_id"]
+        # Use the output names, because a zone gets a new name when it is grouped
+        sync_available = {
+            output["display_name"]: output["output_id"]
+            for zone in self._server.zones.values()
+            for output in zone["outputs"]
+            if output["display_name"] != self.name
+            and output["output_id"] in self.player_data["can_group_with_output_ids"]
+        }
 
         names = []
         for entity_id in group_members:
@@ -495,6 +493,9 @@ class RoonDevice(MediaPlayerEntity):
             if name is None:
                 _LOGGER.error("No roon player found for %s", entity_id)
                 return
+            if name == self.name:
+                # Some cards send the player itself as well
+                continue
             if name not in sync_available:
                 _LOGGER.error(
                     (
@@ -534,23 +535,26 @@ class RoonDevice(MediaPlayerEntity):
             _LOGGER.error("No roon player found for %s", transfer_id)
             return
 
-        zone_ids = {
-            output["display_name"]: output["zone_id"]
-            for output in self._server.zones.values()
+        # Use the output names, because a zone gets a new name when it is grouped
+        output_ids = {
+            output["display_name"]: output["output_id"]
+            for zone in self._server.zones.values()
+            for output in zone["outputs"]
             if output["display_name"] != self.name
         }
 
-        if (transfer_id := zone_ids.get(name)) is None:
+        if (output_id := output_ids.get(name)) is None:
             _LOGGER.error(
                 "Can't transfer from %s to %s because destination is not known %s",
                 self.name,
-                transfer_id,
-                list(zone_ids),
+                name,
+                list(output_ids),
             )
+            return
 
         _LOGGER.debug("Transferring from %s to %s", self.name, name)
         await self.hass.async_add_executor_job(
-            self._server.roonapi.transfer_zone, self._zone_id, transfer_id
+            self._server.roonapi.transfer_zone, self._output_id, output_id
         )
 
     @override

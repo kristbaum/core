@@ -381,7 +381,7 @@ async def test_repair_flow_during_reload(
     """Continue repairing subentries while the first replacement reloads the entry."""
     for subentry in mock_config_entry.subentries.values():
         hass.config_entries.async_update_subentry(
-            mock_config_entry, subentry, data={CONF_CHAT_MODEL: "claude-sonnet-4-5"}
+            mock_config_entry, subentry, data={CONF_CHAT_MODEL: "claude-opus-4-5"}
         )
     issue_id = f"model_deprecated_{mock_config_entry.entry_id}"
     assert await async_setup_component(hass, "repairs", {})
@@ -520,7 +520,7 @@ async def test_repair_flow_entry_removed_during_repair(
     hass.config_entries.async_update_subentry(
         mock_config_entry,
         _get_subentry(mock_config_entry, "conversation"),
-        data={CONF_CHAT_MODEL: "claude-sonnet-4-5"},
+        data={CONF_CHAT_MODEL: "claude-opus-4-5"},
     )
     assert await async_setup_component(hass, "repairs", {})
     assert await hass.config_entries.async_setup(mock_config_entry.entry_id)
@@ -883,13 +883,6 @@ async def test_repair_flow_no_deprecated_models(
             id="supported_tool_search",
         ),
         pytest.param(
-            "claude-haiku-5-5",
-            _copy_model_info("claude-haiku-5-5"),
-            {CONF_TOOL_SEARCH: True},
-            {CONF_THINKING_TYPE: "adaptive", CONF_EFFORT: "low"},
-            id="unsupported_tool_search",
-        ),
-        pytest.param(
             "claude-opus-5-5",
             _copy_model_info("claude-opus-5-5"),
             {CONF_FAST_MODE: True},
@@ -1162,6 +1155,9 @@ async def test_repair_flow_model_options(
             }
         ],
     )
+    model_info = model_info.model_copy(
+        update={"lifecycle": "active", "deprecated_at": None, "retires_at": None}
+    )
     entry.runtime_data.client.models.list.return_value = AsyncPage(
         data=[model_info], has_more=False
     )
@@ -1319,6 +1315,7 @@ async def test_repair_flow_server_tool_options(
     """Clear unsupported server-tool options while preserving unrelated settings."""
     preserved_options = {
         CONF_MAX_TOKENS: 8192,
+        CONF_TOOL_SEARCH: True,
         CONF_WEB_FETCH: True,
         CONF_WEB_FETCH_MAX_USES: 7,
     }
@@ -1331,7 +1328,6 @@ async def test_repair_flow_server_tool_options(
                 "data": {
                     CONF_CHAT_MODEL: "claude-3-7-sonnet-20250219",
                     CONF_EFFORT: "high",
-                    CONF_TOOL_SEARCH: True,
                     **preserved_options,
                     **server_tool_options,
                 },

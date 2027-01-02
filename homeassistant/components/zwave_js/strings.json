@@ -326,19 +326,78 @@
     }
   },
   "entity": {
+    "binary_sensor": {
+      "main_valve": {
+        "name": "Main valve"
+      },
+      "tilt": {
+        "name": "Tilt"
+      },
+      "valve": {
+        "name": "Valve"
+      },
+      "vibration": {
+        "name": "Vibration"
+      },
+      "window_door_closed": {
+        "name": "Window/door is closed"
+      },
+      "window_door_open": {
+        "name": "Window/door is open"
+      },
+      "window_door_open_regular": {
+        "name": "Window/door is open in regular position"
+      },
+      "window_door_open_tilt": {
+        "name": "Window/door is open in tilt position"
+      },
+      "window_door_tilted": {
+        "name": "Window/door is tilted"
+      }
+    },
     "button": {
+      "notification_idle": {
+        "name": "Idle {name}"
+      },
       "ping": {
         "name": "Ping"
       }
     },
+    "humidifier": {
+      "dehumidifier": {
+        "name": "Dehumidifier"
+      },
+      "humidifier": {
+        "name": "Humidifier"
+      }
+    },
+    "light": {
+      "basic": {
+        "name": "Basic"
+      },
+      "led": {
+        "name": "LED"
+      }
+    },
     "number": {
+      "valve_control": {
+        "name": "Valve control"
+      },
       "wake_up_interval": {
         "name": "Wake-up interval"
+      }
+    },
+    "select": {
+      "default_tone": {
+        "name": "Default tone"
       }
     },
     "sensor": {
       "avg_signal_noise": {
         "name": "Avg. signal noise (channel {channel})"
+      },
+      "basic": {
+        "name": "Basic"
       },
       "can": {
         "name": "Collisions"
@@ -353,6 +412,18 @@
           "ready": "Ready",
           "unresponsive": "Unresponsive"
         }
+      },
+      "energy_production_power": {
+        "name": "Energy production power"
+      },
+      "energy_production_time": {
+        "name": "Energy production time"
+      },
+      "energy_production_today": {
+        "name": "Energy production today"
+      },
+      "energy_production_total": {
+        "name": "Energy production total"
       },
       "last_seen": {
         "name": "Last seen"
@@ -516,6 +587,12 @@
     "no_nodes_found": {
       "message": "No Z-Wave devices found for the given targets."
     },
+    "reset_meter_no_meter_sensor": {
+      "message": "None of the targeted entities is an available Z-Wave meter sensor."
+    },
+    "reset_meter_options_not_supported": {
+      "message": "Node {node_id} endpoint {endpoint} has no meter that can be reset on its own with the given meter type or target value."
+    },
     "server_version_too_new": {
       "message": "Z-Wave JS Server version {server_version} is too new for this version of Home Assistant. Update Home Assistant to fix this."
     },
@@ -527,6 +604,9 @@
     },
     "set_user_failed": {
       "message": "Failed to set user: {error}"
+    },
+    "setpoint_not_supported": {
+      "message": "{entity_id} doesn't support setting a temperature in its current mode"
     },
     "user_rejected_add_occupied": {
       "message": "Cannot add user: the target slot is already in use."
@@ -598,6 +678,8 @@
     "command_class": {
       "options": {
         "0": "No Operation (0)",
+        "1": "Z-Wave Protocol (1)",
+        "4": "Z-Wave Long Range (4)",
         "32": "Basic (32)",
         "33": "Controller Replication (33)",
         "34": "Application Status (34)",
@@ -690,6 +772,7 @@
         "128": "Battery (128)",
         "129": "Clock (129)",
         "130": "Hail (130)",
+        "131": "User Credential (131)",
         "132": "Wake Up (132)",
         "133": "Association (133)",
         "134": "Version (134)",
