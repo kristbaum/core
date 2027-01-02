@@ -26,7 +26,7 @@ from homeassistant.const import (
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 
-from .conftest import MOCK_CONFIG, MOCK_HOST, capabilities
+from .conftest import MOCK_CONFIG, MOCK_HOST, MOCK_OPTIONS, capabilities
 
 USER_INPUT = {
     CONF_HOST: MOCK_HOST,
@@ -57,6 +57,7 @@ async def test_user_flow_success(
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["title"] == MOCK_HOST
     assert result["data"] == MOCK_CONFIG
+    assert result["options"] == MOCK_OPTIONS
 
 
 @pytest.mark.parametrize(
@@ -304,7 +305,8 @@ async def test_lan_scope(
         result["flow_id"], user_input={CONF_SCOPE: Scope.LAN}
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert result["data"] == {**USER_INPUT, CONF_SCOPE: Scope.LAN}
+    assert result["data"] == USER_INPUT
+    assert result["options"] == {CONF_SCOPE: Scope.LAN}
 
 
 @pytest.mark.parametrize(
@@ -335,7 +337,8 @@ async def test_lan_scope_without_arp_scan(
         result["flow_id"], user_input={}
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert result["data"] == {**USER_INPUT, CONF_SCOPE: Scope.LAN}
+    assert result["data"] == USER_INPUT
+    assert result["options"] == {CONF_SCOPE: Scope.LAN}
 
 
 @pytest.mark.parametrize(
@@ -414,7 +417,8 @@ async def test_scope_errors(
         result["flow_id"], user_input={CONF_SCOPE: scope}
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert result["data"] == {**USER_INPUT, CONF_SCOPE: scope}
+    assert result["data"] == USER_INPUT
+    assert result["options"] == {CONF_SCOPE: scope}
 
 
 async def test_import_flow(
@@ -428,6 +432,7 @@ async def test_import_flow(
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["title"] == MOCK_HOST
     assert result["data"] == MOCK_CONFIG
+    assert result["options"] == MOCK_OPTIONS
 
 
 async def test_import_flow_already_configured(

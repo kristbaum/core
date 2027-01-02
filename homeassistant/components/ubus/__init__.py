@@ -113,7 +113,7 @@ async def async_migrate_entry(hass: HomeAssistant, entry: UbusConfigEntry) -> No
         )
     if entry.minor_version < 2:
         hass.config_entries.async_update_entry(
-            entry, data={**entry.data, CONF_SCOPE: Scope.WIFI}, minor_version=2
+            entry, options={CONF_SCOPE: Scope.WIFI}, minor_version=2
         )
 
 

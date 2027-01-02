@@ -148,7 +148,7 @@ class UbusDataUpdateCoordinator(DataUpdateCoordinator[dict[str, str | None]]):
     def __init__(self, hass: HomeAssistant, config_entry: UbusConfigEntry) -> None:
         """Initialize the coordinator from a config entry."""
         self.host: str = config_entry.data[CONF_HOST]
-        self.scope = Scope(config_entry.data[CONF_SCOPE])
+        self.scope = Scope(config_entry.options[CONF_SCOPE])
         self.client = async_create_client(hass, config_entry.data)
         self._names: dict[str, str] = {}
 

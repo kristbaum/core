@@ -448,7 +448,7 @@ async def test_lan_and_wifi_entries_share_tracker(
     """Test a dozing client of an access point is home while the router misses it."""
     mock_config_entry.add_to_hass(hass)
     hass.config_entries.async_update_entry(
-        mock_config_entry, data={**MOCK_CONFIG, CONF_SCOPE: Scope.LAN}
+        mock_config_entry, options={CONF_SCOPE: Scope.LAN}
     )
     mock_ap_client.get_presence.return_value = wifi_presence({MAC_PHONE: None})
     assert await hass.config_entries.async_setup(mock_config_entry.entry_id)
@@ -480,7 +480,7 @@ async def test_lan_entry_loses_neighbor_table(
     """Test a client is unavailable, not away, once the network can't be read."""
     mock_config_entry.add_to_hass(hass)
     hass.config_entries.async_update_entry(
-        mock_config_entry, data={**MOCK_CONFIG, CONF_SCOPE: Scope.LAN}
+        mock_config_entry, options={CONF_SCOPE: Scope.LAN}
     )
     assert await hass.config_entries.async_setup(mock_config_entry.entry_id)
     await hass.async_block_till_done()

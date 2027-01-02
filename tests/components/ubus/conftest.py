@@ -36,8 +36,8 @@ MOCK_CONFIG = {
     CONF_PASSWORD: "password",
     CONF_SSL: False,
     CONF_VERIFY_SSL: True,
-    CONF_SCOPE: Scope.WIFI,
 }
+MOCK_OPTIONS = {CONF_SCOPE: Scope.WIFI}
 
 MAC_PHONE = "aa:bb:cc:dd:ee:ff"
 MAC_LAPTOP = "11:22:33:44:55:66"
@@ -103,7 +103,12 @@ def mock_setup_entry() -> Generator[AsyncMock]:
 def mock_config_entry() -> MockConfigEntry:
     """Return a mock config entry."""
     return MockConfigEntry(
-        domain=DOMAIN, data=MOCK_CONFIG, title=MOCK_HOST, version=2, minor_version=2
+        domain=DOMAIN,
+        data=MOCK_CONFIG,
+        options=MOCK_OPTIONS,
+        title=MOCK_HOST,
+        version=2,
+        minor_version=2,
     )
 
 
@@ -126,6 +131,7 @@ def mock_ap_entry() -> MockConfigEntry:
     return MockConfigEntry(
         domain=DOMAIN,
         data={**MOCK_CONFIG, CONF_HOST: MOCK_AP_HOST},
+        options=MOCK_OPTIONS,
         title=MOCK_AP_HOST,
         version=2,
         minor_version=2,

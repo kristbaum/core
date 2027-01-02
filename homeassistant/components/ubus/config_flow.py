@@ -38,6 +38,7 @@ class UbusConfigFlow(ConfigFlow, domain=DOMAIN):
 
     _capabilities: Capabilities
     _data: dict[str, Any]
+    _scope: Scope
 
     async def _async_check_capabilities(self, data: dict[str, Any]) -> dict[str, str]:
         """Log in and store what the account can read; return the form errors."""
@@ -75,7 +76,7 @@ class UbusConfigFlow(ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
         if user_input is not None:
             scope = Scope(user_input[CONF_SCOPE])
-            self._data = {**self._data, CONF_SCOPE: scope}
+            self._scope = scope
             # Checked again, as the user may have changed the router's setup.
             errors = await self._async_check_capabilities(self._data)
             if not errors:
@@ -125,7 +126,11 @@ class UbusConfigFlow(ConfigFlow, domain=DOMAIN):
     def _async_create_entry(self) -> ConfigFlowResult:
         # Another flow may have added the host since the user step.
         self._async_abort_entries_match({CONF_HOST: self._data[CONF_HOST]})
-        return self.async_create_entry(title=self._data[CONF_HOST], data=self._data)
+        return self.async_create_entry(
+            title=self._data[CONF_HOST],
+            data=self._data,
+            options={CONF_SCOPE: self._scope},
+        )
 
     async def async_step_import(self, import_data: dict[str, Any]) -> ConfigFlowResult:
         """Import a configuration from configuration.yaml."""
@@ -139,5 +144,7 @@ class UbusConfigFlow(ConfigFlow, domain=DOMAIN):
             return self.async_abort(reason="cannot_connect")
 
         return self.async_create_entry(
-            title=import_data[CONF_HOST], data={**import_data, CONF_SCOPE: Scope.WIFI}
+            title=import_data[CONF_HOST],
+            data=import_data,
+            options={CONF_SCOPE: Scope.WIFI},
         )

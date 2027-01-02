@@ -31,6 +31,7 @@ from .conftest import (
     MAC_PHONE,
     MOCK_CONFIG,
     MOCK_HOST,
+    MOCK_OPTIONS,
     capabilities,
     wifi_presence,
 )
@@ -102,7 +103,11 @@ async def test_host_formats(
 ) -> None:
     """Test stored hosts with a port or bracketed IPv6 address still connect."""
     entry = MockConfigEntry(
-        domain=DOMAIN, data={**MOCK_CONFIG, CONF_HOST: host}, version=2, minor_version=2
+        domain=DOMAIN,
+        data={**MOCK_CONFIG, CONF_HOST: host},
+        options=MOCK_OPTIONS,
+        version=2,
+        minor_version=2,
     )
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
@@ -182,7 +187,7 @@ async def test_polled_sources(
     get_presence = mock_ubus_client.return_value.get_presence
     mock_config_entry.add_to_hass(hass)
     hass.config_entries.async_update_entry(
-        mock_config_entry, data={**MOCK_CONFIG, CONF_SCOPE: scope}
+        mock_config_entry, options={CONF_SCOPE: scope}
     )
     assert await hass.config_entries.async_setup(mock_config_entry.entry_id)
     await hass.async_block_till_done()
@@ -230,7 +235,7 @@ async def test_lan_scope_needs_neighbor_table(
     get_presence.return_value = replace(get_presence.return_value, status=status)
     mock_config_entry.add_to_hass(hass)
     hass.config_entries.async_update_entry(
-        mock_config_entry, data={**MOCK_CONFIG, CONF_SCOPE: Scope.LAN}
+        mock_config_entry, options={CONF_SCOPE: Scope.LAN}
     )
     await hass.config_entries.async_setup(mock_config_entry.entry_id)
     await hass.async_block_till_done()
@@ -253,7 +258,7 @@ async def test_migrate_entry(
     """Test an old entry loses the DHCP software and keeps tracking only Wi-Fi."""
     entry = MockConfigEntry(
         domain=DOMAIN,
-        data={k: v for k, v in MOCK_CONFIG.items() if k != CONF_SCOPE} | old_data,
+        data={**MOCK_CONFIG, **old_data},
         title=MOCK_HOST,
         version=version,
     )
@@ -266,6 +271,7 @@ async def test_migrate_entry(
     assert entry.version == 2
     assert entry.minor_version == 2
     assert entry.data == MOCK_CONFIG
+    assert entry.options == MOCK_OPTIONS
 
 
 async def test_unload_entry(
