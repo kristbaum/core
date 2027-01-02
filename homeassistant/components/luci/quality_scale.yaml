@@ -85,7 +85,7 @@ rules:
   reconfiguration-flow: todo
   repair-issues:
     status: exempt
-    comment: This integration has no repairs beyond the deprecated YAML import issue.
+    comment: This integration has no repairs beyond the leftover known_devices.yaml issue.
   stale-devices:
     status: done
     comment: |
