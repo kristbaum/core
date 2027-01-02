@@ -43,7 +43,9 @@ rules:
   docs-configuration-parameters:
     status: exempt
     comment: This integration does not have an options flow.
-  docs-installation-parameters: done
+  docs-installation-parameters:
+    status: todo
+    comment: The choice of which devices to track is not documented.
   entity-unavailable: done
   integration-owner: done
   log-when-unavailable: done
